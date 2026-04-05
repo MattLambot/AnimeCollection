@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AnimeCollection.ViewModels"
+             xmlns:models="using:AnimeCollection.Models"
+             x:Class="AnimeCollection.Views.UsersView"
+             x:DataType="vm:UsersViewModel">
+
+    <Grid ColumnDefinitions="*,*" Margin="5">
+
+        <!-- GAUCHE : Liste utilisateurs -->
+        <Border Grid.Column="0" Background="#16213e" CornerRadius="12" Padding="20" Margin="0,0,5,0">
+            <Grid RowDefinitions="Auto,Auto,*,Auto">
+                <TextBlock Grid.Row="0" Text="Utilisateurs enregistres"
+                           FontSize="20" FontWeight="Bold" Foreground="#e94560" Margin="0,0,0,10"/>
+
+                <Button Grid.Row="1" Content="Rafraichir"
+                        Command="{Binding LoadUsersCommand}"
+                        Background="#0f3460" Foreground="White" CornerRadius="8"
+                        Padding="10,6" Margin="0,0,0,10"/>
+
+                <ListBox Grid.Row="2" ItemsSource="{Binding Users}"
+                         SelectedItem="{Binding SelectedUser}"
+                         Background="Transparent" CornerRadius="8">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:User">
+                            <Border Padding="10" Margin="2" CornerRadius="8" Background="#0f3460">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="{Binding Username}"
+                                                   FontWeight="Bold" FontSize="14" Foreground="White"/>
+                                        <Border Grid.Column="1" Background="#e94560"
+                                                CornerRadius="4" Padding="6,2">
+                                            <TextBlock Text="{Binding Role}" FontSize="10" Foreground="White"/>
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock FontSize="12" Foreground="#a0a0b0" Margin="0,4,0,0">
+                                        <TextBlock.Text>
+                                            <MultiBinding StringFormat="{}{0} {1}">
+                                                <Binding Path="FirstName"/>
+                                                <Binding Path="LastName"/>
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding Email}" FontSize="11"
+                                               Foreground="#606070" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <StackPanel Grid.Row="3" Margin="0,10,0,0">
+                    <Button Content="Supprimer l'utilisateur selectionne"
+                            Command="{Binding DeleteUserCommand}"
+                            Background="#533483" Foreground="White" CornerRadius="8"
+                            Padding="10,8" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock Text="{Binding UserStatus}" FontSize="11"
+                               Foreground="#a0a0b0" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- DROITE : Formulaire inscription -->
+        <Border Grid.Column="1" Background="#16213e" CornerRadius="12" Padding="20" Margin="5,0,0,0">
+            <ScrollViewer>
+                <StackPanel>
+                    <TextBlock Text="Nouveau compte"
+                               FontSize="20" FontWeight="Bold" Foreground="#e94560" Margin="0,0,0,20"/>
+
+                    <TextBlock Text="Nom d'utilisateur *" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding NewUsername}" Watermark="Nom d'utilisateur"
+                             CornerRadius="8" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Prenom" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding NewFirstName}" Watermark="Prenom"
+                             CornerRadius="8" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Nom de famille" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding NewLastName}" Watermark="Nom de famille"
+                             CornerRadius="8" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Email" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding NewEmail}" Watermark="email@exemple.com"
+                             CornerRadius="8" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Mot de passe *" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding NewPassword}" PasswordChar="*"
+                             Watermark="Mot de passe" CornerRadius="8" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Role" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <ComboBox ItemsSource="{Binding Roles}" SelectedItem="{Binding NewRole}"
+                              CornerRadius="8" HorizontalAlignment="Stretch" Margin="0,0,0,20"/>
+
+                    <Button Content="Creer le compte"
+                            Command="{Binding CreateUserCommand}"
+                            Background="#e94560" Foreground="White" FontWeight="Bold"
+                            CornerRadius="8" Padding="15,10"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+
+                    <Border Background="#0a0a1a" CornerRadius="8" Padding="12" Margin="0,20,0,0">
+                        <StackPanel>
+                            <TextBlock Text="MongoDB" FontSize="12" FontWeight="Bold"
+                                       Foreground="#a0a0b0" Margin="0,0,0,8"/>
+                            <TextBlock Text="Host : localhost:5003" FontSize="11" Foreground="#606070"/>
+                            <TextBlock Text="Database : AnimeCollectionDb" FontSize="11" Foreground="#606070"/>
+                            <TextBlock Text="Auth : student / IAmTh3B3st" FontSize="11" Foreground="#606070"/>
+                            <TextBlock Text="Mots de passe : hashes BCrypt" FontSize="11" Foreground="#606070"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

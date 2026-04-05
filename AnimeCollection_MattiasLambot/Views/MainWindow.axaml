@@ -1,0 +1,63 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AnimeCollection.ViewModels"
+        x:Class="AnimeCollection.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Anime Collection Manager"
+        Width="1200" Height="750"
+        MinWidth="1000" MinHeight="600"
+        Background="#1a1a2e">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- BARRE DE NAVIGATION - visible uniquement quand connecte -->
+        <Border Grid.Row="0" Background="#16213e" Padding="15,10"
+                IsVisible="{Binding IsLoggedIn}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Grid.Column="0"
+                           Text="Anime Collection"
+                           FontSize="22" FontWeight="Bold"
+                           Foreground="#e94560"
+                           VerticalAlignment="Center"/>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                            HorizontalAlignment="Center" Spacing="5">
+                    <Button Content="Collection"
+                            Command="{Binding NavigateToCollectionCommand}"
+                            Background="#0f3460" Foreground="White"
+                            CornerRadius="8" Padding="15,8"/>
+                    <Button Content="Ajouter"
+                            Command="{Binding NavigateToAddCharacterCommand}"
+                            Background="#0f3460" Foreground="White"
+                            CornerRadius="8" Padding="15,8"/>
+                    <Button Content="Utilisateurs"
+                            Command="{Binding NavigateToUsersCommand}"
+                            Background="#0f3460" Foreground="White"
+                            CornerRadius="8" Padding="15,8"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal"
+                            Spacing="10" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding DisplayName}"
+                               Foreground="#a0a0b0" VerticalAlignment="Center"
+                               FontSize="13"/>
+                    <Button Content="Deconnecter"
+                            Command="{Binding LogoutCommand}"
+                            Background="#c0392b" Foreground="White"
+                            CornerRadius="8" Padding="12,6"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- CONTENU via ViewLocator -->
+        <ContentControl Grid.Row="1"
+                         Content="{Binding CurrentPage}"
+                         Margin="10"/>
+
+        <!-- BARRE DE STATUT -->
+        <Border Grid.Row="2" Background="#0f3460" Padding="15,6">
+            <TextBlock Text="{Binding StatusMessage}"
+                       Foreground="#a0a0b0" FontSize="12"/>
+        </Border>
+    </Grid>
+</Window>

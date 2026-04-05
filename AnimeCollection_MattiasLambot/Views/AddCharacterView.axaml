@@ -1,0 +1,96 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AnimeCollection.ViewModels"
+             x:Class="AnimeCollection.Views.AddCharacterView"
+             x:DataType="vm:AddCharacterViewModel">
+
+    <Grid ColumnDefinitions="*,*" Margin="5">
+
+        <!-- GAUCHE : Scanner -->
+        <Border Grid.Column="0" Background="#16213e" CornerRadius="12" Padding="20" Margin="0,0,5,0">
+            <StackPanel>
+                <TextBlock Text="Scanner Code-Barre"
+                           FontSize="20" FontWeight="Bold" Foreground="#e94560" Margin="0,0,0,15"/>
+                <TextBlock Text="Connexion au scanner M900D via port serie"
+                           FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,15"/>
+
+                <TextBlock Text="Port COM" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                    <ComboBox Grid.Column="0" ItemsSource="{Binding AvailablePorts}"
+                              SelectedItem="{Binding SelectedPort}"
+                              HorizontalAlignment="Stretch" CornerRadius="8"/>
+                    <Button Grid.Column="1" Content="Rafraichir"
+                            Command="{Binding RefreshPortsCommand}"
+                            CornerRadius="8" Margin="5,0,0,0"/>
+                </Grid>
+
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,15">
+                    <Button Content="Connecter" Command="{Binding ConnectScannerCommand}"
+                            Background="#27ae60" Foreground="White" CornerRadius="8" Padding="12,8"/>
+                    <Button Content="Deconnecter" Command="{Binding DisconnectScannerCommand}"
+                            Background="#c0392b" Foreground="White" CornerRadius="8" Padding="12,8"/>
+                </StackPanel>
+
+                <Border Background="#0f3460" CornerRadius="8" Padding="12,8" Margin="0,0,0,15">
+                    <TextBlock Text="{Binding ScannerStatus}" Foreground="#a0a0b0" FontSize="12"/>
+                </Border>
+
+                <Border Background="#0a0a1a" CornerRadius="8" Padding="12">
+                    <StackPanel>
+                        <TextBlock Text="Parametres de connexion :" FontSize="12"
+                                   FontWeight="Bold" Foreground="#a0a0b0" Margin="0,0,0,8"/>
+                        <TextBlock Text="Baudrate : 9600" FontSize="11" Foreground="#606070"/>
+                        <TextBlock Text="Data bits : 8" FontSize="11" Foreground="#606070"/>
+                        <TextBlock Text="Parity : None" FontSize="11" Foreground="#606070"/>
+                        <TextBlock Text="Stop bits : 1" FontSize="11" Foreground="#606070"/>
+                        <TextBlock Text="Flow control : None" FontSize="11" Foreground="#606070"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- DROITE : Formulaire -->
+        <Border Grid.Column="1" Background="#16213e" CornerRadius="12" Padding="20" Margin="5,0,0,0">
+            <ScrollViewer>
+                <StackPanel>
+                    <TextBlock Text="Nouveau Personnage"
+                               FontSize="20" FontWeight="Bold" Foreground="#e94560" Margin="0,0,0,20"/>
+
+                    <TextBlock Text="ID / Code-barre" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding NewId}" Watermark="Scannez ou saisissez un ID..."
+                             CornerRadius="8" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Nom du personnage *" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding NewName}" Watermark="Ex: Naruto Uzumaki"
+                             CornerRadius="8" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Nom de l'anime *" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding NewAnimeName}" Watermark="Ex: Naruto Shippuden"
+                             CornerRadius="8" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Groupe / Genre" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <ComboBox ItemsSource="{Binding Groups}" SelectedItem="{Binding NewGroup}"
+                              CornerRadius="8" HorizontalAlignment="Stretch" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Note" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <ComboBox ItemsSource="{Binding Ratings}" SelectedItem="{Binding NewRating}"
+                              CornerRadius="8" HorizontalAlignment="Stretch" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Description" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding NewDescription}" Watermark="Description..."
+                             AcceptsReturn="True" Height="80" TextWrapping="Wrap"
+                             CornerRadius="8" Margin="0,0,0,20"/>
+
+                    <Button Content="Ajouter a la collection"
+                            Command="{Binding AddCharacterCommand}"
+                            Background="#e94560" Foreground="White" FontWeight="Bold"
+                            CornerRadius="8" Padding="15,10"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+
+                    <TextBlock Text="{Binding AddStatus}" FontSize="12"
+                               Foreground="#27ae60" Margin="0,10,0,0"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>
