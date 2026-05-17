@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AnimeCollection.ViewModels"
              xmlns:models="using:AnimeCollection.Models"
@@ -14,11 +14,11 @@
                            FontSize="20" FontWeight="Bold" Foreground="#e94560" Margin="0,0,0,10"/>
 
                 <Button Grid.Row="1" Content="Rafraichir"
-                        Command="{Binding LoadUsersCommand}"
+                        Command="{Binding ReloadCommand}"
                         Background="#0f3460" Foreground="White" CornerRadius="8"
                         Padding="10,6" Margin="0,0,0,10"/>
 
-                <ListBox Grid.Row="2" ItemsSource="{Binding Users}"
+                <ListBox Grid.Row="2" ItemsSource="{Binding UserList}"
                          SelectedItem="{Binding SelectedUser}"
                          Background="Transparent" CornerRadius="8">
                     <ListBox.ItemTemplate>
@@ -50,6 +50,11 @@
                 </ListBox>
 
                 <StackPanel Grid.Row="3" Margin="0,10,0,0">
+                    <Button Content="Modifier l'utilisateur selectionne"
+                            Command="{Binding LoadForEditCommand}"
+                            Background="#1a6b3c" Foreground="White" CornerRadius="8"
+                            Padding="10,8" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" Margin="0,0,0,8"/>
                     <Button Content="Supprimer l'utilisateur selectionne"
                             Command="{Binding DeleteUserCommand}"
                             Background="#533483" Foreground="White" CornerRadius="8"
@@ -61,15 +66,26 @@
             </Grid>
         </Border>
 
-        <!-- DROITE : Formulaire inscription -->
+        <!-- DROITE : Formulaire creation / edition -->
         <Border Grid.Column="1" Background="#16213e" CornerRadius="12" Padding="20" Margin="5,0,0,0">
             <ScrollViewer>
                 <StackPanel>
-                    <TextBlock Text="Nouveau compte"
+
+                    <!-- Titre : creation -->
+                    <TextBlock Text="Nouveau compte" IsVisible="{Binding !IsEditMode}"
                                FontSize="20" FontWeight="Bold" Foreground="#e94560" Margin="0,0,0,20"/>
 
-                    <TextBlock Text="Nom d'utilisateur *" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <!-- Titre : edition -->
+                    <StackPanel IsVisible="{Binding IsEditMode}" Orientation="Horizontal" Margin="0,0,0,20">
+                        <TextBlock Text="Modifier : "
+                                   FontSize="20" FontWeight="Bold" Foreground="#e94560"/>
+                        <TextBlock Text="{Binding EditingUsername}"
+                                   FontSize="20" FontWeight="Bold" Foreground="White"/>
+                    </StackPanel>
+
+                    <TextBlock Text="Nom d'utilisateur" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
                     <TextBox Text="{Binding NewUsername}" Watermark="Nom d'utilisateur"
+                             IsEnabled="{Binding !IsEditMode}"
                              CornerRadius="8" Margin="0,0,0,12"/>
 
                     <TextBlock Text="Prenom" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
@@ -84,7 +100,10 @@
                     <TextBox Text="{Binding NewEmail}" Watermark="email@exemple.com"
                              CornerRadius="8" Margin="0,0,0,12"/>
 
-                    <TextBlock Text="Mot de passe *" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <TextBlock Text="Mot de passe *" IsVisible="{Binding !IsEditMode}"
+                               FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <TextBlock Text="Nouveau mot de passe (vide = inchange)" IsVisible="{Binding IsEditMode}"
+                               FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
                     <TextBox Text="{Binding NewPassword}" PasswordChar="*"
                              Watermark="Mot de passe" CornerRadius="8" Margin="0,0,0,12"/>
 
@@ -92,22 +111,26 @@
                     <ComboBox ItemsSource="{Binding Roles}" SelectedItem="{Binding NewRole}"
                               CornerRadius="8" HorizontalAlignment="Stretch" Margin="0,0,0,20"/>
 
-                    <Button Content="Creer le compte"
+                    <!-- Bouton creation -->
+                    <Button Content="Creer le compte" IsVisible="{Binding !IsEditMode}"
                             Command="{Binding CreateUserCommand}"
                             Background="#e94560" Foreground="White" FontWeight="Bold"
                             CornerRadius="8" Padding="15,10"
                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
 
-                    <Border Background="#0a0a1a" CornerRadius="8" Padding="12" Margin="0,20,0,0">
-                        <StackPanel>
-                            <TextBlock Text="MongoDB" FontSize="12" FontWeight="Bold"
-                                       Foreground="#a0a0b0" Margin="0,0,0,8"/>
-                            <TextBlock Text="Host : localhost:5003" FontSize="11" Foreground="#606070"/>
-                            <TextBlock Text="Database : AnimeCollectionDb" FontSize="11" Foreground="#606070"/>
-                            <TextBlock Text="Auth : student / IAmTh3B3st" FontSize="11" Foreground="#606070"/>
-                            <TextBlock Text="Mots de passe : hashes BCrypt" FontSize="11" Foreground="#606070"/>
-                        </StackPanel>
-                    </Border>
+                    <!-- Boutons edition -->
+                    <Grid IsVisible="{Binding IsEditMode}" ColumnDefinitions="*,Auto">
+                        <Button Grid.Column="0" Content="Enregistrer les modifications"
+                                Command="{Binding UpdateUserCommand}"
+                                Background="#e94560" Foreground="White" FontWeight="Bold"
+                                CornerRadius="8" Padding="15,10" Margin="0,0,8,0"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                        <Button Grid.Column="1" Content="Annuler"
+                                Command="{Binding CancelEditCommand}"
+                                Background="#0f3460" Foreground="White"
+                                CornerRadius="8" Padding="15,10"/>
+                    </Grid>
+
                 </StackPanel>
             </ScrollViewer>
         </Border>

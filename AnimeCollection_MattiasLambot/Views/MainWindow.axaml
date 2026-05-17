@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui"
+﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:AnimeCollection.ViewModels"
         x:Class="AnimeCollection.Views.MainWindow"
@@ -8,7 +8,7 @@
         MinWidth="1000" MinHeight="600"
         Background="#1a1a2e">
 
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,*">
 
         <!-- BARRE DE NAVIGATION - visible uniquement quand connecte -->
         <Border Grid.Row="0" Background="#16213e" Padding="15,10"
@@ -30,8 +30,17 @@
                             Command="{Binding NavigateToAddCharacterCommand}"
                             Background="#0f3460" Foreground="White"
                             CornerRadius="8" Padding="15,8"/>
+                    <Button Content="Statistiques"
+                            Command="{Binding NavigateToStatsCommand}"
+                            Background="#0f3460" Foreground="White"
+                            CornerRadius="8" Padding="15,8"/>
                     <Button Content="Utilisateurs"
                             Command="{Binding NavigateToUsersCommand}"
+                            Background="#0f3460" Foreground="White"
+                            CornerRadius="8" Padding="15,8"
+                            IsVisible="{Binding IsAdmin}"/>
+                    <Button Content="Profil"
+                            Command="{Binding NavigateToMembersCommand}"
                             Background="#0f3460" Foreground="White"
                             CornerRadius="8" Padding="15,8"/>
                 </StackPanel>
@@ -53,11 +62,5 @@
         <ContentControl Grid.Row="1"
                          Content="{Binding CurrentPage}"
                          Margin="10"/>
-
-        <!-- BARRE DE STATUT -->
-        <Border Grid.Row="2" Background="#0f3460" Padding="15,6">
-            <TextBlock Text="{Binding StatusMessage}"
-                       Foreground="#a0a0b0" FontSize="12"/>
-        </Border>
     </Grid>
 </Window>

@@ -7,23 +7,18 @@ using AnimeCollection.Services;
 
 namespace AnimeCollection.ViewModels;
 
-/// <summary>
-/// ViewModel de la page de connexion / inscription.
-/// Premiere page affichee au lancement de l'application.
-/// </summary>
+// Page de connexion/inscription En mode hors-ligne (MongoDB down) Matt/admin fonctionne toujours
 public partial class LoginViewModel : ViewModelBase
 {
-    private readonly UserService _userService;
+    private readonly UserService _users;
+    private readonly DialogService _dialog = new();
 
-    // Evenement pour notifier MainWindowViewModel qu'un login a reussi
     public event EventHandler<User>? LoginSucceeded;
 
-    // -- Onglet Connexion --
     [ObservableProperty] private string _loginUsername = string.Empty;
     [ObservableProperty] private string _loginPassword = string.Empty;
     [ObservableProperty] private string _loginStatus = string.Empty;
 
-    // -- Onglet Inscription --
     [ObservableProperty] private string _registerUsername = string.Empty;
     [ObservableProperty] private string _registerPassword = string.Empty;
     [ObservableProperty] private string _registerFirstName = string.Empty;
@@ -31,32 +26,49 @@ public partial class LoginViewModel : ViewModelBase
     [ObservableProperty] private string _registerEmail = string.Empty;
     [ObservableProperty] private string _registerStatus = string.Empty;
 
-    // -- Etat MongoDB --
     [ObservableProperty] private bool _isMongoConnected;
-    [ObservableProperty] private string _mongoStatus = "Connexion a MongoDB...";
+    [ObservableProperty] private string _mongoStatus = "Verification de MongoDB...";
+    [ObservableProperty] private bool _isBusy;
 
-    // -- Bascule Connexion / Inscription --
     [ObservableProperty] private bool _showRegisterForm;
 
-    public LoginViewModel(UserService userService)
+    public LoginViewModel(UserService users)
     {
-        _userService = userService;
-        _ = CheckMongoConnectionAsync();
+        _users = users;
     }
 
-    private async Task CheckMongoConnectionAsync()
+    public async Task InitializeAsync()
     {
-        await _userService.InitializeAsync();
-        IsMongoConnected = _userService.IsConnected;
+        await ConnectToMongoAsync();
+    }
+
+    private async Task ConnectToMongoAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            var ok = await _users.InitializeAsync();
+            IsMongoConnected = ok;
+            MongoStatus = ok
+                ? "MongoDB connecte - Compte par defaut : Matt / admin"
+                : "MongoDB indisponible - Mode hors-ligne (Matt / admin)";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task RetryMongo()
+    {
+        MongoStatus = "Tentative de reconnexion...";
+        await ConnectToMongoAsync();
 
         if (IsMongoConnected)
-        {
-            MongoStatus = "MongoDB connecte - Compte par defaut : Matt / admin";
-        }
+            await _dialog.ShowSuccessAsync("Connexion a MongoDB retablie.");
         else
-        {
-            MongoStatus = "MongoDB indisponible - Mode hors-ligne actif (Matt / admin)";
-        }
+            await _dialog.ShowWarningAsync("MongoDB toujours indisponible.\nVous pouvez utiliser le mode hors-ligne (Matt / admin).");
     }
 
     [RelayCommand]
@@ -68,53 +80,46 @@ public partial class LoginViewModel : ViewModelBase
             return;
         }
 
-        // Si MongoDB est connecte, authentification normale
-        if (_userService.IsConnected)
+        IsBusy = true;
+        try
         {
-            try
-            {
-                var user = await _userService.AuthenticateAsync(LoginUsername.Trim(), LoginPassword);
+            var username = LoginUsername.Trim();
+            User? user;
 
-                if (user != null)
-                {
-                    LoginStatus = "";
-                    LoginSucceeded?.Invoke(this, user);
-                }
-                else
-                {
-                    LoginStatus = "Nom d'utilisateur ou mot de passe incorrect";
-                }
-            }
-            catch (Exception ex)
+            if (_users.IsConnected)
             {
-                LoginStatus = $"Erreur : {ex.Message}";
-            }
-        }
-        else
-        {
-            // Mode hors-ligne : login local avec le compte Matt par defaut
-            // ou tout utilisateur avec un simple mot de passe
-            var offlineUser = AuthenticateOffline(LoginUsername.Trim(), LoginPassword);
-
-            if (offlineUser != null)
-            {
-                LoginStatus = "";
-                LoginSucceeded?.Invoke(this, offlineUser);
+                user = await _users.AuthenticateAsync(username, LoginPassword);
             }
             else
             {
-                LoginStatus = "Identifiants incorrects (mode hors-ligne)";
+                user = AuthenticateOffline(username, LoginPassword);
             }
+
+            if (user is null)
+            {
+                LoginStatus = _users.IsConnected
+                    ? "Identifiants incorrects"
+                    : "Identifiants incorrects (mode hors-ligne)";
+                return;
+            }
+
+            LoginStatus = string.Empty;
+            LoginSucceeded?.Invoke(this, user);
+        }
+        catch (Exception ex)
+        {
+            LoginStatus = $"Erreur : {ex.Message}";
+            await _dialog.ShowErrorAsync($"Erreur lors de la connexion.\n{ex.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 
-    /// <summary>
-    /// Authentification locale quand MongoDB est indisponible.
-    /// Compte par defaut Matt/admin + tout utilisateur avec mot de passe = username.
-    /// </summary>
+    // authentification hors-ligne si MongoDB indisponible
     private static User? AuthenticateOffline(string username, string password)
     {
-        // Compte Matt par defaut
         if (username.Equals("Matt", StringComparison.OrdinalIgnoreCase) && password == "admin")
         {
             return new User
@@ -127,18 +132,9 @@ public partial class LoginViewModel : ViewModelBase
             };
         }
 
-        // Mode hors-ligne : tout utilisateur peut se connecter
-        // avec son nom comme mot de passe (pour tester sans MongoDB)
         if (!string.IsNullOrWhiteSpace(username) && password == username)
         {
-            return new User
-            {
-                Username = username,
-                FirstName = username,
-                LastName = "",
-                Email = "",
-                Role = "User"
-            };
+            return new User { Username = username, FirstName = username, Role = "User" };
         }
 
         return null;
@@ -149,44 +145,48 @@ public partial class LoginViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(RegisterUsername) || string.IsNullOrWhiteSpace(RegisterPassword))
         {
-            RegisterStatus = "Nom d'utilisateur et mot de passe obligatoires";
+            RegisterStatus = "Identifiant et mot de passe obligatoires";
             return;
         }
-
         if (RegisterPassword.Length < 4)
         {
-            RegisterStatus = "Le mot de passe doit contenir au moins 4 caracteres";
+            RegisterStatus = "Mot de passe : au moins 4 caracteres";
             return;
         }
-
-        if (!_userService.IsConnected)
+        if (!_users.IsConnected)
         {
-            RegisterStatus = "MongoDB indisponible - Inscription impossible en mode hors-ligne";
+            RegisterStatus = "Inscription impossible en mode hors-ligne";
+            await _dialog.ShowErrorAsync("Inscription impossible : MongoDB est indisponible.");
             return;
         }
 
+        IsBusy = true;
         try
         {
-            var success = await _userService.CreateUserAsync(
-                RegisterUsername.Trim(), RegisterPassword,
+            var name = RegisterUsername.Trim();
+            var result = await _users.CreateAsync(
+                name, RegisterPassword,
                 RegisterFirstName.Trim(), RegisterLastName.Trim(),
                 RegisterEmail.Trim());
 
-            if (success)
+            if (result.Success)
             {
-                RegisterStatus = $"Compte '{RegisterUsername}' cree ! Vous pouvez vous connecter.";
+                RegisterStatus = string.Empty;
+                LoginUsername = name;
+                ResetRegisterForm();
                 ShowRegisterForm = false;
-                LoginUsername = RegisterUsername;
-                ClearRegisterForm();
+                await _dialog.ShowSuccessAsync($"Le compte \"{name}\" a ete cree.\nVous pouvez maintenant vous connecter.");
             }
             else
             {
-                RegisterStatus = $"L'utilisateur '{RegisterUsername}' existe deja";
+                var msg = result.ErrorMessage ?? "Erreur inconnue";
+                RegisterStatus = msg;
+                await _dialog.ShowErrorAsync($"L'inscription a echoue.\n{msg}");
             }
         }
-        catch (Exception ex)
+        finally
         {
-            RegisterStatus = $"Erreur : {ex.Message}";
+            IsBusy = false;
         }
     }
 
@@ -198,14 +198,7 @@ public partial class LoginViewModel : ViewModelBase
         RegisterStatus = string.Empty;
     }
 
-    [RelayCommand]
-    private async Task RetryMongo()
-    {
-        MongoStatus = "Tentative de reconnexion...";
-        await CheckMongoConnectionAsync();
-    }
-
-    private void ClearRegisterForm()
+    private void ResetRegisterForm()
     {
         RegisterUsername = string.Empty;
         RegisterPassword = string.Empty;

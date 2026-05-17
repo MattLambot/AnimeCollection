@@ -1,0 +1,30 @@
+# ---------- Build output ----------
+bin/
+obj/
+out/
+publish/
+*.user
+*.suo
+
+# ---------- Visual Studio / Rider / VS Code ----------
+.vs/
+.vscode/
+.idea/
+*.sln.docstates
+
+# ---------- .NET ----------
+project.lock.json
+project.fragment.lock.json
+artifacts/
+*.dll
+*.exe
+*.pdb
+
+# ---------- OS ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Avalonia / divers ----------
+*.axaml.g.cs
+*.axaml.g.h

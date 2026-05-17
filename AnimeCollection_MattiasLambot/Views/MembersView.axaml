@@ -1,0 +1,61 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AnimeCollection.ViewModels"
+             x:Class="AnimeCollection.Views.MembersView"
+             x:DataType="vm:MembersViewModel">
+
+    <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border Background="#16213e" CornerRadius="12" Padding="40" MinWidth="380">
+            <StackPanel Spacing="16">
+
+                <TextBlock Text="Mon profil"
+                           FontSize="22" FontWeight="Bold"
+                           Foreground="#e94560"
+                           HorizontalAlignment="Center"
+                           Margin="0,0,0,8"/>
+
+                <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Identifiant"
+                               Foreground="#a0a0b0" FontSize="13" Margin="0,0,0,12"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Username}"
+                               Foreground="White" FontSize="13" Margin="0,0,0,12"/>
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Prenom"
+                               Foreground="#a0a0b0" FontSize="13" Margin="0,0,0,12"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding FirstName}"
+                               Foreground="White" FontSize="13" Margin="0,0,0,12"/>
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Nom"
+                               Foreground="#a0a0b0" FontSize="13" Margin="0,0,0,12"/>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding LastName}"
+                               Foreground="White" FontSize="13" Margin="0,0,0,12"/>
+
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Email"
+                               Foreground="#a0a0b0" FontSize="13" Margin="0,0,0,12"/>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Email}"
+                               Foreground="White" FontSize="13" Margin="0,0,0,12"/>
+
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Role"
+                               Foreground="#a0a0b0" FontSize="13"/>
+                    <Border Grid.Row="4" Grid.Column="1"
+                            Background="#e94560" CornerRadius="4"
+                            Padding="8,2" HorizontalAlignment="Left">
+                        <TextBlock Text="{Binding Role}" FontSize="12" Foreground="White"/>
+                    </Border>
+                </Grid>
+
+                <Separator Background="#0f3460" Height="1" Margin="0,4"/>
+
+                <Grid ColumnDefinitions="120,*">
+                    <TextBlock Grid.Column="0" Text="Personnages"
+                               Foreground="#a0a0b0" FontSize="13" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{Binding CharacterCount}"
+                               Foreground="#e94560" FontSize="22" FontWeight="Bold"/>
+                </Grid>
+
+            </StackPanel>
+        </Border>
+    </Grid>
+
+</UserControl>

@@ -1,35 +1,65 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using AnimeCollection.Helpers;
 using AnimeCollection.Models;
 using AnimeCollection.Services;
 
 namespace AnimeCollection.ViewModels;
 
-/// <summary>
-/// Collection liee a un utilisateur. Fichier JSON distant : Collection_{username}.json
-/// Anti-doublons sur import CSV et ajout manuel.
-/// </summary>
+// Collection par useravec recherche
+// antiduplication sur nom+anime , ID
 public partial class CollectionViewModel : ViewModelBase
 {
-    private readonly SerialPortService _serialPortService;
-    private readonly JsonServices _jsonServices;
-    private readonly string _username;
-    private CsvServices? _csvServices;
+    private static readonly HttpClient _imageHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
 
-    private readonly ObservableCollection<AnimeCharacter> _allCharacters = new();
+    private readonly SerialPortService _serial;
+    private readonly JsonServices _json;
+    private readonly string _username;
+    private CsvServices? _csv;
+    private readonly DialogService _dialog = new();
+
+    private readonly List<AnimeCharacter> _all = new(); // liste complete en memoire
+    private CancellationTokenSource? _imageCts;
 
     [ObservableProperty] private ObservableCollection<AnimeCharacter> _characters = new();
     [ObservableProperty] private AnimeCharacter? _selectedCharacter;
+    [ObservableProperty] private Bitmap? _selectedImageBitmap;
     [ObservableProperty] private string _searchText = string.Empty;
-    [ObservableProperty] private string _collectionStatus = "Chargement...";
+    [ObservableProperty] private string _collectionStatus = "Aucune donnee chargee";
+    [ObservableProperty] private bool _isBusy;
 
-    // Colonnes CSV selectionnables
+    [ObservableProperty] private bool _isEditMode;
+    [ObservableProperty] private string _editName = string.Empty;
+    [ObservableProperty] private string _editAnimeName = string.Empty;
+    [ObservableProperty] private string _editGroup = "Shonen";
+    [ObservableProperty] private string _editDescription = string.Empty;
+    [ObservableProperty] private string _editImageUrl = string.Empty;
+    [ObservableProperty] private int _editRating = 3;
+
+    public string[] Groups { get; } = { "Shonen", "Seinen", "Shojo", "Isekai", "Mecha", "Autre" };
+    public int[] Ratings { get; } = { 1, 2, 3, 4, 5 };
+
+    // controle de visibilite des panneaux centre
+    public bool IsShowingDetails => SelectedCharacter is not null && !IsEditMode;
+    public bool IsShowingEmpty => SelectedCharacter is null && !IsEditMode;
+
+    partial void OnIsEditModeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsShowingDetails));
+        OnPropertyChanged(nameof(IsShowingEmpty));
+    }
+
+    // Selection des colonnes pour l'export CSV.
     [ObservableProperty] private bool _exportId = true;
     [ObservableProperty] private bool _exportName = true;
     [ObservableProperty] private bool _exportAnimeName = true;
@@ -37,112 +67,179 @@ public partial class CollectionViewModel : ViewModelBase
     [ObservableProperty] private bool _exportRating = true;
     [ObservableProperty] private bool _exportDescription = false;
     [ObservableProperty] private bool _exportIsFavorite = false;
+    [ObservableProperty] private bool _exportImageUrl = false;
 
-    public CollectionViewModel(SerialPortService serialPortService, JsonServices jsonServices, string username)
+    public int Count => _all.Count;
+
+    public CollectionViewModel(SerialPortService serial, JsonServices json, string username)
     {
-        _serialPortService = serialPortService;
-        _jsonServices = jsonServices;
+        _serial = serial;
+        _json = json;
         _username = username;
-        _ = LoadCollectionAsync();
     }
 
-    public void InitializeCsvServices(TopLevel topLevel)
+    // TopLevel requis par le file picker Avalonia, injecte depuis le code-behind apres le rendu.
+    public void AttachFilePicker(TopLevel topLevel)
     {
-        _csvServices = new CsvServices(topLevel);
+        _csv = new CsvServices(topLevel);
     }
 
-    private async Task LoadCollectionAsync()
+    public async Task InitializeAsync()
     {
+        IsBusy = true;
         try
         {
-            var characters = await _jsonServices.GetAnimeCharactersAsync(_username);
-            _allCharacters.Clear();
-            foreach (var c in characters)
-                _allCharacters.Add(c);
+            var result = await _json.LoadAsync(_username);
 
-            // Si collection vide et user = Matt, charger les donnees d'exemple
-            if (_allCharacters.Count == 0 && _username.Equals("Matt", StringComparison.OrdinalIgnoreCase))
-                LoadSampleData();
+            if (!result.ServerReachable)
+            {
+                CollectionStatus = $"Serveur injoignable - {result.ErrorMessage}";
+                LoadStarterPackIfMatt();
+                RefreshFiltered();
+                return;
+            }
 
-            RefreshFilteredList();
-            CollectionStatus = $"{_allCharacters.Count} personnage(s) charge(s) pour {_username}";
+            if (result.DataCorrupted)
+            {
+                CollectionStatus = $"Fichier de collection corrompu : {result.ErrorMessage}";
+                RefreshFiltered();
+                return;
+            }
+
+            _all.Clear();
+            _all.AddRange(result.Characters);
+
+            if (_all.Count == 0) LoadStarterPackIfMatt();
+
+            RefreshFiltered();
+            CollectionStatus = result.FileExists
+                ? $"{_all.Count} personnage(s) charge(s)"
+                : $"Premiere connexion : collection vierge ({_all.Count} echantillon(s))";
         }
-        catch (Exception ex)
+        finally
         {
-            // Si user = Matt et erreur serveur, charger les exemples
-            if (_username.Equals("Matt", StringComparison.OrdinalIgnoreCase))
-                LoadSampleData();
-
-            RefreshFilteredList();
-            CollectionStatus = $"Serveur distant indisponible ({ex.Message})";
+            IsBusy = false;
+            OnPropertyChanged(nameof(Count));
         }
     }
 
-    /// <summary>
-    /// Verifie si un personnage existe deja par ID ou par Nom+Anime.
-    /// Gere aussi la notation scientifique des ID (ex: "4,90237E+12" vs "4902370533279").
-    /// </summary>
-    private bool CharacterExists(AnimeCharacter candidate)
+    public async Task AddCharacterAsync(AnimeCharacter candidate)
     {
-        // Verification par Nom + AnimeName (le plus fiable)
-        var nameMatch = _allCharacters.Any(c =>
-            c.Name.Equals(candidate.Name, StringComparison.OrdinalIgnoreCase) &&
-            c.AnimeName.Equals(candidate.AnimeName, StringComparison.OrdinalIgnoreCase));
-
-        if (nameMatch) return true;
-
-        // Verification par ID (en normalisant la notation scientifique)
-        if (string.IsNullOrWhiteSpace(candidate.ID)) return false;
-
-        var candidateId = NormalizeId(candidate.ID);
-        return _allCharacters.Any(c => NormalizeId(c.ID) == candidateId);
-    }
-
-    /// <summary>
-    /// Normalise un ID qui pourrait etre en notation scientifique (ex: "4,90237E+12").
-    /// </summary>
-    private static string NormalizeId(string id)
-    {
-        if (string.IsNullOrWhiteSpace(id)) return id;
-
-        // Remplacer la virgule par un point pour le parsing
-        var normalized = id.Replace(',', '.');
-
-        // Tenter de parser comme nombre scientifique
-        if (double.TryParse(normalized, System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture, out var numericValue))
+        if (Contains(candidate))
         {
-            // Convertir en entier sans notation scientifique
-            return numericValue.ToString("F0", System.Globalization.CultureInfo.InvariantCulture);
-        }
-
-        return id.Trim();
-    }
-
-    public async void AddCharacter(AnimeCharacter character)
-    {
-        if (CharacterExists(character))
-        {
-            CollectionStatus = $"'{character.Name}' existe deja, ajout ignore";
+            CollectionStatus = $"'{candidate.Name}' existe deja, ajout ignore";
             return;
         }
 
-        _allCharacters.Add(character);
-        RefreshFilteredList();
-        await SaveToServerAsync();
-        CollectionStatus = $"{character.Name} ajoute ({_allCharacters.Count} personnages)";
+        candidate.ID = CsvServices.NormalizeId(candidate.ID);
+        _all.Add(candidate);
+        RefreshFiltered();
+        OnPropertyChanged(nameof(Count));
+        await SaveSilentAsync();
+        CollectionStatus = $"{candidate.Name} ajoute ({_all.Count} personnages)";
     }
 
     [RelayCommand]
     private async Task DeleteCharacter()
     {
-        if (SelectedCharacter is null) return;
+        if (SelectedCharacter is null)
+        {
+            await _dialog.ShowWarningAsync("Aucun personnage selectionne.");
+            return;
+        }
         var name = SelectedCharacter.Name;
-        _allCharacters.Remove(SelectedCharacter);
+        _all.Remove(SelectedCharacter);
         SelectedCharacter = null;
-        RefreshFilteredList();
-        await SaveToServerAsync();
+        RefreshFiltered();
+        OnPropertyChanged(nameof(Count));
+        await SaveSilentAsync();
         CollectionStatus = $"{name} supprime";
+        await _dialog.ShowSuccessAsync($"\"{name}\" a ete supprime de ta collection.");
+    }
+
+    partial void OnSelectedCharacterChanged(AnimeCharacter? value)
+    {
+        IsEditMode = false;
+        OnPropertyChanged(nameof(IsShowingDetails));
+        OnPropertyChanged(nameof(IsShowingEmpty));
+        SelectedImageBitmap = null;
+        _imageCts?.Cancel();
+        if (value is null || string.IsNullOrWhiteSpace(value.ImageUrl)) return;
+        _imageCts = new CancellationTokenSource();
+        _ = LoadImageAsync(value.ImageUrl, _imageCts.Token);
+    }
+
+    private async Task LoadImageAsync(string url, CancellationToken ct)
+    {
+        try
+        {
+            Bitmap? bmp = null;
+            if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                var bytes = await _imageHttp.GetByteArrayAsync(url, ct);
+                if (ct.IsCancellationRequested) return;
+                using var ms = new MemoryStream(bytes);
+                bmp = new Bitmap(ms);
+            }
+            else if (await Task.Run(() => File.Exists(url), ct))
+            {
+                bmp = await Task.Run(() => new Bitmap(url), ct);
+            }
+            if (!ct.IsCancellationRequested)
+                SelectedImageBitmap = bmp;
+        }
+        catch (OperationCanceledException) { }
+        catch { }
+    }
+
+    [RelayCommand]
+    private void StartEdit()
+    {
+        if (SelectedCharacter is null) return;
+        EditName = SelectedCharacter.Name;
+        EditAnimeName = SelectedCharacter.AnimeName;
+        EditGroup = SelectedCharacter.Group;
+        EditDescription = SelectedCharacter.Description;
+        EditImageUrl = SelectedCharacter.ImageUrl;
+        EditRating = SelectedCharacter.Rating;
+        IsEditMode = true;
+    }
+
+    [RelayCommand]
+    private void CancelEdit()
+    {
+        IsEditMode = false;
+    }
+
+    [RelayCommand]
+    private async Task SaveEdit()
+    {
+        if (SelectedCharacter is null) return;
+        if (string.IsNullOrWhiteSpace(EditName) || string.IsNullOrWhiteSpace(EditAnimeName))
+        {
+            await _dialog.ShowWarningAsync("Le nom du personnage et le nom de l'anime sont obligatoires.");
+            return;
+        }
+
+        SelectedCharacter.Name = EditName.Trim();
+        SelectedCharacter.AnimeName = EditAnimeName.Trim();
+        SelectedCharacter.Group = EditGroup;
+        SelectedCharacter.Description = EditDescription.Trim();
+        SelectedCharacter.ImageUrl = EditImageUrl.Trim();
+        SelectedCharacter.Rating = EditRating;
+
+        IsEditMode = false;
+
+        var saved = SelectedCharacter;
+        RefreshFiltered();
+        SelectedCharacter = Characters.FirstOrDefault(c =>
+            c.Name.Equals(saved.Name, StringComparison.Ordinal) &&
+            c.AnimeName.Equals(saved.AnimeName, StringComparison.Ordinal));
+
+        await SaveSilentAsync();
+        CollectionStatus = $"{saved.Name} modifie";
+        await _dialog.ShowSuccessAsync($"\"{saved.Name}\" a ete modifie avec succes.");
     }
 
     [RelayCommand]
@@ -150,142 +247,247 @@ public partial class CollectionViewModel : ViewModelBase
     {
         if (SelectedCharacter is null) return;
         SelectedCharacter.IsFavorite = !SelectedCharacter.IsFavorite;
-        RefreshFilteredList();
-        await SaveToServerAsync();
+        var saved = SelectedCharacter;
+        RefreshFiltered();
+        SelectedCharacter = Characters.FirstOrDefault(c => ReferenceEquals(c, saved));
+        await SaveSilentAsync();
     }
 
     [RelayCommand]
-    private void Search() => RefreshFilteredList();
+    private void Search() => RefreshFiltered();
 
     [RelayCommand]
     private void ClearSearch()
     {
         SearchText = string.Empty;
-        RefreshFilteredList();
+        RefreshFiltered();
     }
 
     [RelayCommand]
     private async Task ReloadFromServer()
     {
-        CollectionStatus = "Rechargement...";
-        await LoadCollectionAsync();
+        CollectionStatus = "Rechargement en cours...";
+        await InitializeAsync();
+        await _dialog.ShowSuccessAsync($"Collection rechargee depuis le serveur.\n{_all.Count} personnage(s) en memoire.");
     }
 
     [RelayCommand]
     private async Task SaveToServer()
     {
-        await SaveToServerAsync();
-        CollectionStatus = $"Collection de {_username} sauvegardee";
-    }
-
-    private async Task SaveToServerAsync()
-    {
+        IsBusy = true;
         try
         {
-            await _jsonServices.SetAnimeCharactersAsync(_username, _allCharacters.ToList());
+            var result = await _json.SaveAsync(_username, _all);
+            if (result.Success)
+            {
+                CollectionStatus = $"Collection sauvegardee ({_all.Count} personnages)";
+                await _dialog.ShowSuccessAsync($"Collection sauvegardee sur le serveur.\n{_all.Count} personnage(s) enregistre(s).");
+            }
+            else
+            {
+                CollectionStatus = $"Erreur sauvegarde : {result.ErrorMessage}";
+                await _dialog.ShowErrorAsync($"La sauvegarde a echoue.\n{result.ErrorMessage}");
+            }
         }
-        catch (Exception ex)
+        finally { IsBusy = false; }
+    }
+
+    // sauvegarde silencieuse apres chaque modification
+    private async Task SaveSilentAsync()
+    {
+        var result = await _json.SaveAsync(_username, _all);
+        if (!result.Success)
         {
-            CollectionStatus = $"Erreur sauvegarde : {ex.Message}";
+            CollectionStatus = $"Sauvegarde echouee : {result.ErrorMessage}";
+            await _dialog.ShowErrorAsync($"Sauvegarde automatique echouee.\n{result.ErrorMessage}");
         }
     }
 
     [RelayCommand]
     private async Task ExportCsv()
     {
-        if (_csvServices == null) { CollectionStatus = "Service CSV non initialise"; return; }
+        if (_csv is null)
+        {
+            await _dialog.ShowErrorAsync("Le service de fichiers n'est pas encore pret. Reessayez dans un instant.");
+            return;
+        }
 
+        var columns = SelectedExportColumns();
+        if (columns.Count == 0)
+        {
+            await _dialog.ShowWarningAsync("Selectionnez au moins une colonne a exporter.");
+            return;
+        }
+
+        IsBusy = true;
         try
         {
-            var columns = new List<string>();
-            if (ExportId) columns.Add("ID");
-            if (ExportName) columns.Add("Name");
-            if (ExportAnimeName) columns.Add("AnimeName");
-            if (ExportGroup) columns.Add("Group");
-            if (ExportRating) columns.Add("Rating");
-            if (ExportDescription) columns.Add("Description");
-            if (ExportIsFavorite) columns.Add("IsFavorite");
-
-            if (columns.Count == 0) { CollectionStatus = "Selectionnez au moins une colonne"; return; }
-
-            await _csvServices.SaveDataWithColumnsAsync(_allCharacters.ToList(), columns);
-            CollectionStatus = "Export CSV termine";
+            var result = await _csv.SaveAsync(_all, columns);
+            if (result.Cancelled) return; // l'utilisateur a annule, pas la peine de notifier
+            if (result.Success)
+            {
+                CollectionStatus = "Export CSV termine";
+                await _dialog.ShowSuccessAsync($"Export CSV termine avec succes.\n{_all.Count} personnage(s) exporte(s).");
+            }
+            else
+            {
+                CollectionStatus = $"Erreur export : {result.ErrorMessage}";
+                await _dialog.ShowErrorAsync($"L'export CSV a echoue.\n{result.ErrorMessage}");
+            }
         }
-        catch (Exception ex) { CollectionStatus = $"Erreur export : {ex.Message}"; }
+        finally { IsBusy = false; }
     }
 
     [RelayCommand]
     private async Task ImportCsv()
     {
-        if (_csvServices == null) { CollectionStatus = "Service CSV non initialise"; return; }
+        if (_csv is null)
+        {
+            await _dialog.ShowErrorAsync("Le service de fichiers n'est pas encore pret. Reessayez dans un instant.");
+            return;
+        }
 
+        IsBusy = true;
         try
         {
-            var imported = await _csvServices.LoadDataAsync();
+            var result = await _csv.LoadAsync();
+            if (result.Cancelled) return;
+
+            if (result.ErrorMessage is not null)
+            {
+                CollectionStatus = result.ErrorMessage;
+                await _dialog.ShowErrorAsync($"L'import CSV a echoue.\n{result.ErrorMessage}");
+                return;
+            }
+
             var added = 0;
             var skipped = 0;
-
-            foreach (var c in imported)
+            foreach (var c in result.Characters)
             {
-                if (CharacterExists(c))
-                { skipped++; continue; }
-
-                // Normaliser l'ID au passage
-                c.ID = NormalizeId(c.ID);
-
-                _allCharacters.Add(c);
+                if (Contains(c)) { skipped++; continue; }
+                _all.Add(c);
                 added++;
             }
 
-            RefreshFilteredList();
-            await SaveToServerAsync();
+            RefreshFiltered();
+            OnPropertyChanged(nameof(Count));
+            await SaveSilentAsync();
 
-            CollectionStatus = skipped > 0
-                ? $"{added} importe(s), {skipped} doublon(s) ignore(s)"
-                : $"{added} personnage(s) importe(s)";
+            CollectionStatus =
+                $"{added} importe(s), {skipped} doublon(s) ignore(s)" +
+                (result.InvalidRows > 0 ? $", {result.InvalidRows} ligne(s) invalide(s)" : "");
+
+            var details = $"{added} personnage(s) ajoute(s)";
+            if (skipped > 0) details += $"\n{skipped} doublon(s) ignore(s)";
+            if (result.InvalidRows > 0)
+            {
+                details += $"\n{result.InvalidRows} ligne(s) invalide(s) ignoree(s)";
+                if (result.RejectionReasons.Count > 0)
+                {
+                    details += "\n\nDetails :";
+                    foreach (var reason in result.RejectionReasons)
+                        details += $"\n  - {reason}";
+                    if (result.InvalidRows > result.RejectionReasons.Count)
+                        details += $"\n  - ... et {result.InvalidRows - result.RejectionReasons.Count} autre(s)";
+                }
+            }
+
+            if (added == 0 && skipped > 0 && result.InvalidRows == 0)
+                await _dialog.ShowWarningAsync($"Import termine mais rien de nouveau ajoute.\n{details}");
+            else if (result.InvalidRows > 0 && added == 0)
+                await _dialog.ShowErrorAsync($"Import echoue : aucune ligne valide.\n{details}");
+            else if (result.InvalidRows > 0)
+                await _dialog.ShowWarningAsync($"Import termine avec des lignes ignorees.\n{details}");
+            else if (added > 0)
+                await _dialog.ShowSuccessAsync($"Import CSV termine !\n{details}");
+            else
+                await _dialog.ShowInfoAsync($"Import termine.\n{details}");
         }
-        catch (Exception ex) { CollectionStatus = $"Erreur import : {ex.Message}"; }
+        finally { IsBusy = false; }
     }
 
-    private void RefreshFilteredList()
+    private List<string> SelectedExportColumns()
     {
-        IEnumerable<AnimeCharacter> filtered = _allCharacters;
-
-        if (!string.IsNullOrWhiteSpace(SearchText))
-        {
-            var s = SearchText.ToLowerInvariant();
-            filtered = filtered.Where(c =>
-                c.Name.ToLowerInvariant().Contains(s) ||
-                c.AnimeName.ToLowerInvariant().Contains(s) ||
-                c.Group.ToLowerInvariant().Contains(s) ||
-                c.ID.ToLowerInvariant().Contains(s));
-        }
-
-        Characters = new ObservableCollection<AnimeCharacter>(filtered);
+        var list = new List<string>();
+        if (ExportId) list.Add(nameof(AnimeCharacter.ID));
+        if (ExportName) list.Add(nameof(AnimeCharacter.Name));
+        if (ExportAnimeName) list.Add(nameof(AnimeCharacter.AnimeName));
+        if (ExportGroup) list.Add(nameof(AnimeCharacter.Group));
+        if (ExportRating) list.Add(nameof(AnimeCharacter.Rating));
+        if (ExportDescription) list.Add(nameof(AnimeCharacter.Description));
+        if (ExportIsFavorite) list.Add(nameof(AnimeCharacter.IsFavorite));
+        if (ExportImageUrl) list.Add(nameof(AnimeCharacter.ImageUrl));
+        return list;
     }
 
-    private void LoadSampleData()
-    {
-        var samples = new[]
-        {
-            new AnimeCharacter { ID = "4902370533279", Group = "Shonen", Name = "Naruto Uzumaki",
-                AnimeName = "Naruto Shippuden", Description = "Ninja de Konoha, porteur du demon renard.",
-                Rating = 5, IsFavorite = true },
-            new AnimeCharacter { ID = "4902370535013", Group = "Shonen", Name = "Goku",
-                AnimeName = "Dragon Ball Z", Description = "Guerrier Saiyan protecteur de la Terre.",
-                Rating = 5, IsFavorite = true },
-            new AnimeCharacter { ID = "4902370536812", Group = "Seinen", Name = "Levi Ackerman",
-                AnimeName = "L'Attaque des Titans", Description = "Le soldat le plus fort de l'humanite.",
-                Rating = 5, IsFavorite = false },
-            new AnimeCharacter { ID = "4902370537109", Group = "Shonen", Name = "Light Yagami",
-                AnimeName = "Death Note", Description = "Etudiant genial avec un cahier mortel.",
-                Rating = 4, IsFavorite = false },
-            new AnimeCharacter { ID = "4902370538210", Group = "Shojo", Name = "Hinata Hyuga",
-                AnimeName = "Naruto Shippuden", Description = "Kunoichi du clan Hyuga.",
-                Rating = 4, IsFavorite = false },
-        };
+    public IReadOnlyList<AnimeCharacter> GetAll() => _all.AsReadOnly();
 
-        foreach (var c in samples)
-            _allCharacters.Add(c);
+    private bool Contains(AnimeCharacter candidate)
+    {
+        var matchByName = _all.Any(c =>
+            c.Name.Equals(candidate.Name, StringComparison.OrdinalIgnoreCase) &&
+            c.AnimeName.Equals(candidate.AnimeName, StringComparison.OrdinalIgnoreCase));
+        if (matchByName) return true;
+
+        if (string.IsNullOrWhiteSpace(candidate.ID)) return false;
+        var target = CsvServices.NormalizeId(candidate.ID);
+        return _all.Any(c => CsvServices.NormalizeId(c.ID) == target);
+    }
+
+    private void RefreshFiltered()
+    {
+        var view = CollectionHelper.FilterCharacters(_all, SearchText);
+        Characters = new ObservableCollection<AnimeCharacter>(view);
+    }
+
+    // donnees de demo pour le compte Matt
+    private void LoadStarterPackIfMatt()
+    {
+        if (!_username.Equals("Matt", StringComparison.OrdinalIgnoreCase)) return;
+        if (_all.Count > 0) return;
+
+        _all.AddRange(new[]
+        {
+            new AnimeCharacter
+            {
+                ID = "4902370533279", Group = "Shonen", Name = "Naruto Uzumaki",
+                AnimeName = "Naruto Shippuden",
+                Description = "Ninja de Konoha, porteur du demon renard a neuf queues.",
+                Rating = 5, IsFavorite = true,
+                ImageUrl = "https://upload.wikimedia.org/wikipedia/en/9/94/NarutoCoverTankobon1.jpg"
+            },
+            new AnimeCharacter
+            {
+                ID = "4902370535013", Group = "Shonen", Name = "Goku",
+                AnimeName = "Dragon Ball Z",
+                Description = "Guerrier Saiyan eleve sur Terre, protecteur de la planete.",
+                Rating = 5, IsFavorite = true,
+                ImageUrl = "https://upload.wikimedia.org/wikipedia/en/5/5a/Goku_DB_Ep_1.png"
+            },
+            new AnimeCharacter
+            {
+                ID = "4902370536812", Group = "Seinen", Name = "Levi Ackerman",
+                AnimeName = "L'Attaque des Titans",
+                Description = "Capitaine du bataillon d'exploration, repute le plus fort.",
+                Rating = 5, IsFavorite = false,
+                ImageUrl = ""
+            },
+            new AnimeCharacter
+            {
+                ID = "4902370537109", Group = "Shonen", Name = "Light Yagami",
+                AnimeName = "Death Note",
+                Description = "Lyceen brillant qui herite d'un cahier capable de tuer.",
+                Rating = 4, IsFavorite = false,
+                ImageUrl = ""
+            },
+            new AnimeCharacter
+            {
+                ID = "4902370538210", Group = "Shojo", Name = "Hinata Hyuga",
+                AnimeName = "Naruto Shippuden",
+                Description = "Heritiere du clan Hyuga, maitrise du Byakugan.",
+                Rating = 4, IsFavorite = false,
+                ImageUrl = ""
+            },
+        });
     }
 }

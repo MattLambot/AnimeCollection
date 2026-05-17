@@ -24,4 +24,7 @@ public class AnimeCharacter
 
     [JsonPropertyName("IsFavorite")]
     public bool IsFavorite { get; set; }
+
+    [JsonPropertyName("ImageUrl")]
+    public string ImageUrl { get; set; } = string.Empty;
 }

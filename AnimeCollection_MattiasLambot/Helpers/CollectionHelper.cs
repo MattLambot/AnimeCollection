@@ -6,6 +6,7 @@ namespace AnimeCollection.Helpers;
 
 public static class CollectionHelper
 {
+    // filtre sur nom, anime, groupe et ID
     public static IEnumerable<AnimeCharacter> FilterCharacters(
         IEnumerable<AnimeCharacter> characters, string searchTerm)
     {

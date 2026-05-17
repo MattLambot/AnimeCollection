@@ -10,13 +10,12 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
-        // Quand le CurrentPage change, initialiser CsvServices si c'est la CollectionPage
-        Opened += (_, _) =>
+        Loaded += async (_, _) =>
         {
-            if (DataContext is MainWindowViewModel vm)
-            {
-                vm.PropertyChanged += OnViewModelPropertyChanged;
-            }
+            if (DataContext is not MainWindowViewModel vm) return;
+
+            vm.PropertyChanged += OnViewModelPropertyChanged;
+            await vm.InitializeAsync();
         };
     }
 
@@ -25,10 +24,8 @@ public partial class MainWindow : Window
         if (e.PropertyName != nameof(MainWindowViewModel.CurrentPage)) return;
         if (sender is not MainWindowViewModel vm) return;
 
-        // Quand on passe sur la CollectionPage, lui donner le TopLevel pour le file picker CSV
-        if (vm.CurrentPage is CollectionViewModel collectionVm)
-        {
-            collectionVm.InitializeCsvServices(this);
-        }
+        // AttachFilePicker a chaque navigation (la page peut etre recreee apres logout)
+        if (vm.CurrentPage is CollectionViewModel collection)
+            collection.AttachFilePicker(this);
     }
 }

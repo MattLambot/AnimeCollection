@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AnimeCollection.ViewModels"
              xmlns:models="using:AnimeCollection.Models"
@@ -59,19 +59,32 @@
             </Grid>
         </Border>
 
-        <!-- CENTRE : Details -->
+        <!-- CENTRE : Details / Edition -->
         <Border Grid.Column="1" Background="#16213e" CornerRadius="12" Padding="20" Margin="5,0">
             <Panel>
+
+                <!-- Etat vide -->
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
-                            IsVisible="{Binding SelectedCharacter, Converter={x:Static ObjectConverters.IsNull}}">
+                            IsVisible="{Binding IsShowingEmpty}">
                     <TextBlock Text="Selectionnez un personnage" FontSize="16"
                                Foreground="#a0a0b0" HorizontalAlignment="Center"/>
                     <TextBlock Text="pour voir ses details" FontSize="13"
                                Foreground="#606070" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                 </StackPanel>
 
-                <ScrollViewer IsVisible="{Binding SelectedCharacter, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <!-- Detail -->
+                <ScrollViewer IsVisible="{Binding IsShowingDetails}">
                     <StackPanel Margin="0,0,0,10">
+
+                        <!-- Image du personnage. Cachee si l'URL est vide pour ne pas
+                             reserver de l'espace inutilement. -->
+                        <Border CornerRadius="12" Background="#0a0a1a" Padding="6"
+                                Margin="0,0,0,15"
+                                IsVisible="{Binding SelectedImageBitmap, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Image Source="{Binding SelectedImageBitmap}"
+                                   MaxHeight="280" Stretch="Uniform"/>
+                        </Border>
+
                         <TextBlock Text="{Binding SelectedCharacter.Name}"
                                    FontSize="28" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding SelectedCharacter.AnimeName}"
@@ -97,6 +110,9 @@
                                    FontSize="14" Foreground="White" TextWrapping="Wrap" LineHeight="22"/>
 
                         <StackPanel Orientation="Horizontal" Margin="0,25,0,0">
+                            <Button Content="Modifier" Command="{Binding StartEditCommand}"
+                                    Background="#1a6b3c" Foreground="White" CornerRadius="8"
+                                    Padding="15,8" Margin="0,0,10,0"/>
                             <Button Content="Favori" Command="{Binding ToggleFavoriteCommand}"
                                     Background="#e94560" Foreground="White" CornerRadius="8"
                                     Padding="15,8" Margin="0,0,10,0"/>
@@ -105,6 +121,47 @@
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
+
+                <!-- Formulaire d'edition -->
+                <ScrollViewer IsVisible="{Binding IsEditMode}">
+                    <StackPanel Margin="0,0,0,10" Spacing="6">
+                        <TextBlock Text="Modifier le personnage" FontSize="20" FontWeight="Bold"
+                                   Foreground="#e94560" Margin="0,0,0,8"/>
+
+                        <TextBlock Text="Nom" Foreground="#a0a0b0" FontSize="13"/>
+                        <TextBox Text="{Binding EditName}" Watermark="Nom du personnage" CornerRadius="8"/>
+
+                        <TextBlock Text="Anime" Foreground="#a0a0b0" FontSize="13" Margin="0,6,0,0"/>
+                        <TextBox Text="{Binding EditAnimeName}" Watermark="Nom de l'anime" CornerRadius="8"/>
+
+                        <TextBlock Text="Groupe" Foreground="#a0a0b0" FontSize="13" Margin="0,6,0,0"/>
+                        <ComboBox ItemsSource="{Binding Groups}" SelectedItem="{Binding EditGroup}"
+                                  HorizontalAlignment="Stretch" CornerRadius="8"/>
+
+                        <TextBlock Text="Note" Foreground="#a0a0b0" FontSize="13" Margin="0,6,0,0"/>
+                        <ComboBox ItemsSource="{Binding Ratings}" SelectedItem="{Binding EditRating}"
+                                  HorizontalAlignment="Stretch" CornerRadius="8"/>
+
+                        <TextBlock Text="Description" Foreground="#a0a0b0" FontSize="13" Margin="0,6,0,0"/>
+                        <TextBox Text="{Binding EditDescription}" Watermark="Description..."
+                                 AcceptsReturn="True" Height="80" TextWrapping="Wrap" CornerRadius="8"/>
+
+                        <TextBlock Text="URL de l'image" Foreground="#a0a0b0" FontSize="13" Margin="0,6,0,0"/>
+                        <TextBox Text="{Binding EditImageUrl}" Watermark="https://..." CornerRadius="8"/>
+
+                        <Grid ColumnDefinitions="*,*" Margin="0,10,0,0">
+                            <Button Grid.Column="0" Content="Sauvegarder" Command="{Binding SaveEditCommand}"
+                                    Background="#e94560" Foreground="White" CornerRadius="8"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                    Padding="15,8" Margin="0,0,5,0"/>
+                            <Button Grid.Column="1" Content="Annuler" Command="{Binding CancelEditCommand}"
+                                    Background="#533483" Foreground="White" CornerRadius="8"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                    Padding="15,8"/>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+
             </Panel>
         </Border>
 
@@ -139,6 +196,7 @@
                     <CheckBox Content="Note" IsChecked="{Binding ExportRating}" Foreground="White" Margin="0,2"/>
                     <CheckBox Content="Description" IsChecked="{Binding ExportDescription}" Foreground="White" Margin="0,2"/>
                     <CheckBox Content="Favori" IsChecked="{Binding ExportIsFavorite}" Foreground="White" Margin="0,2"/>
+                    <CheckBox Content="URL image" IsChecked="{Binding ExportImageUrl}" Foreground="White" Margin="0,2"/>
 
                     <Button Content="Exporter en CSV"
                             Command="{Binding ExportCsvCommand}"

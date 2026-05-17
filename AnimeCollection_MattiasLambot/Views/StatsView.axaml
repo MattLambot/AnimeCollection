@@ -1,0 +1,47 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AnimeCollection.ViewModels"
+             xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+             x:Class="AnimeCollection.Views.StatsView"
+             x:DataType="vm:StatsViewModel"
+             x:CompileBindings="False">
+
+    <ScrollViewer>
+        <StackPanel Margin="10" Spacing="16">
+
+            <!-- Ligne 1 : deux graphiques cote a cote -->
+            <Grid ColumnDefinitions="*,*" >
+
+                <!-- Camembert : repartition par groupe -->
+                <Border Grid.Column="0" Background="#16213e" CornerRadius="12" Padding="24" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="Repartition par groupe"
+                                   FontSize="16" FontWeight="Bold"
+                                   Foreground="#e94560" Margin="0,0,0,16"/>
+                        <lvc:PieChart Series="{Binding GroupSeries}"
+                                      LegendPosition="Bottom"
+                                      Background="Transparent"
+                                      Height="340"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Histogramme : personnages par note -->
+                <Border Grid.Column="1" Background="#16213e" CornerRadius="12" Padding="24" Margin="8,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Distribution des notes"
+                                   FontSize="16" FontWeight="Bold"
+                                   Foreground="#e94560" Margin="0,0,0,16"/>
+                        <lvc:CartesianChart Series="{Binding RatingSeries}"
+                                            XAxes="{Binding RatingXAxes}"
+                                            YAxes="{Binding RatingYAxes}"
+                                            Background="Transparent"
+                                            Height="340"/>
+                    </StackPanel>
+                </Border>
+
+            </Grid>
+
+        </StackPanel>
+    </ScrollViewer>
+
+</UserControl>

@@ -1,0 +1,70 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AnimeCollection.Views.NotificationDialog"
+        Width="440" Height="220"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False"
+        ShowInTaskbar="False"
+        SystemDecorations="BorderOnly"
+        Background="Transparent"
+        Title="Notification">
+
+    <!-- Bordure colore selon le type, definie en code-behind via Configure() -->
+    <Border x:Name="RootBorder"
+            Background="#1a1a2e"
+            BorderBrush="#e94560"
+            BorderThickness="2"
+            CornerRadius="12">
+        <Grid RowDefinitions="Auto,*,Auto" Margin="22">
+
+            <!-- Header : pastille colore + titre -->
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="14">
+                <Border x:Name="IconBorder"
+                        Width="44" Height="44"
+                        CornerRadius="22"
+                        Background="#e94560"
+                        VerticalAlignment="Center">
+                    <TextBlock x:Name="IconText"
+                               Text="i"
+                               FontSize="24"
+                               FontWeight="Bold"
+                               Foreground="White"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock x:Name="TitleText"
+                           Text="Information"
+                           FontSize="20"
+                           FontWeight="Bold"
+                           Foreground="White"
+                           VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <!-- Corps du message -->
+            <ScrollViewer Grid.Row="1" Margin="0,15,0,15"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+                <TextBlock x:Name="MessageText"
+                           Text=""
+                           FontSize="14"
+                           Foreground="#e0e0e0"
+                           TextWrapping="Wrap"/>
+            </ScrollViewer>
+
+            <!-- Bouton OK : ferme le popup -->
+            <Button Grid.Row="2"
+                    x:Name="OkButton"
+                    Content="OK"
+                    Width="110"
+                    Height="38"
+                    HorizontalAlignment="Right"
+                    Background="#e94560"
+                    Foreground="White"
+                    FontWeight="Bold"
+                    CornerRadius="8"
+                    Click="OnOkClick"
+                    IsDefault="True"
+                    IsCancel="True"/>
+        </Grid>
+    </Border>
+</Window>

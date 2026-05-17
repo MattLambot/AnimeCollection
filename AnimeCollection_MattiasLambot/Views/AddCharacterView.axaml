@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AnimeCollection.ViewModels"
              x:Class="AnimeCollection.Views.AddCharacterView"
@@ -26,7 +26,7 @@
 
                 <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,15">
                     <Button Content="Connecter" Command="{Binding ConnectScannerCommand}"
-                            Background="#27ae60" Foreground="White" CornerRadius="8" Padding="12,8"/>
+                            Background="#1a6b3c" Foreground="White" CornerRadius="8" Padding="12,8"/>
                     <Button Content="Deconnecter" Command="{Binding DisconnectScannerCommand}"
                             Background="#c0392b" Foreground="White" CornerRadius="8" Padding="12,8"/>
                 </StackPanel>
@@ -35,17 +35,6 @@
                     <TextBlock Text="{Binding ScannerStatus}" Foreground="#a0a0b0" FontSize="12"/>
                 </Border>
 
-                <Border Background="#0a0a1a" CornerRadius="8" Padding="12">
-                    <StackPanel>
-                        <TextBlock Text="Parametres de connexion :" FontSize="12"
-                                   FontWeight="Bold" Foreground="#a0a0b0" Margin="0,0,0,8"/>
-                        <TextBlock Text="Baudrate : 9600" FontSize="11" Foreground="#606070"/>
-                        <TextBlock Text="Data bits : 8" FontSize="11" Foreground="#606070"/>
-                        <TextBlock Text="Parity : None" FontSize="11" Foreground="#606070"/>
-                        <TextBlock Text="Stop bits : 1" FontSize="11" Foreground="#606070"/>
-                        <TextBlock Text="Flow control : None" FontSize="11" Foreground="#606070"/>
-                    </StackPanel>
-                </Border>
             </StackPanel>
         </Border>
 
@@ -79,16 +68,25 @@
                     <TextBlock Text="Description" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
                     <TextBox Text="{Binding NewDescription}" Watermark="Description..."
                              AcceptsReturn="True" Height="80" TextWrapping="Wrap"
-                             CornerRadius="8" Margin="0,0,0,20"/>
+                             CornerRadius="8" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="URL d'image (facultatif)" FontSize="12" Foreground="#a0a0b0" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding NewImageUrl}"
+                             Watermark="https://... ou C:\images\naruto.png"
+                             CornerRadius="8" Margin="0,0,0,8"/>
+
+                    <!-- Apercu : visible uniquement si l'image a ete chargee avec succes. -->
+                    <Border CornerRadius="8" Background="#0a0a1a" Padding="8" Margin="0,0,0,20"
+                            IsVisible="{Binding PreviewImageBitmap, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <Image Source="{Binding PreviewImageBitmap}"
+                               Height="120" Stretch="Uniform"/>
+                    </Border>
 
                     <Button Content="Ajouter a la collection"
                             Command="{Binding AddCharacterCommand}"
                             Background="#e94560" Foreground="White" FontWeight="Bold"
                             CornerRadius="8" Padding="15,10"
                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-
-                    <TextBlock Text="{Binding AddStatus}" FontSize="12"
-                               Foreground="#27ae60" Margin="0,10,0,0"/>
                 </StackPanel>
             </ScrollViewer>
         </Border>
